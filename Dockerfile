@@ -1,4 +1,4 @@
-FROM openjdk:17-jdk-alpine
+FROM eclipse-temurin:25-jdk-alpine
 RUN mkdir /app
 WORKDIR /app
 COPY *.jar /app/app.jar
