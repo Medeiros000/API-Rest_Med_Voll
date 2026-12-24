@@ -4,13 +4,14 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type PropsWithChildren } from "react";
 import { Link, NavLink, Navigate, Outlet, Route, Routes } from "react-router-dom";
-import { patientApi, type Appointment, type AuthSession, type Doctor } from "./api";
+import { patientApi, type Appointment, type AuthSession, type ClinicalDocument, type Doctor } from "./api";
 import { useTheme } from "./theme";
 
 interface PortalData {
   doctors: Doctor[];
   specialties: string[];
   appointments: Appointment[];
+  documents: ClinicalDocument[];
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
@@ -109,6 +110,7 @@ function PatientApp({ session, onLogout }: { session: AuthSession; onLogout: () 
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [specialties, setSpecialties] = useState<string[]>([]);
+  const [documents, setDocuments] = useState<ClinicalDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -116,12 +118,13 @@ function PatientApp({ session, onLogout }: { session: AuthSession; onLogout: () 
     setLoading(true);
     setError(null);
     try {
-      const [nextAppointments, nextDoctors, nextSpecialties] = await Promise.all([
-        patientApi.appointments(), patientApi.doctors(), patientApi.specialties(),
+      const [nextAppointments, nextDoctors, nextSpecialties, nextDocuments] = await Promise.all([
+        patientApi.appointments(), patientApi.doctors(), patientApi.specialties(), patientApi.documents(),
       ]);
       setAppointments(nextAppointments);
       setDoctors(nextDoctors);
       setSpecialties(nextSpecialties);
+      setDocuments(nextDocuments);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível carregar sua área.");
     } finally {
@@ -132,8 +135,8 @@ function PatientApp({ session, onLogout }: { session: AuthSession; onLogout: () 
   useEffect(() => { void refresh(); }, [refresh]);
 
   const data = useMemo<PortalData>(() => ({
-    appointments, doctors, specialties, loading, error, refresh,
-  }), [appointments, doctors, specialties, loading, error, refresh]);
+    appointments, doctors, specialties, documents, loading, error, refresh,
+  }), [appointments, doctors, specialties, documents, loading, error, refresh]);
 
   return (
     <PortalDataContext.Provider value={data}>
@@ -142,6 +145,7 @@ function PatientApp({ session, onLogout }: { session: AuthSession; onLogout: () 
           <Route index element={<OverviewPage />} />
           <Route path="agendar" element={<BookingPage />} />
           <Route path="consultas" element={<AppointmentsPage />} />
+          <Route path="documentos" element={<DocumentsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
@@ -166,6 +170,7 @@ function PortalShell({ session, onLogout }: { session: AuthSession; onLogout: ()
           <NavLink to="/" end>Visão geral</NavLink>
           <NavLink to="/agendar">Agendar consulta</NavLink>
           <NavLink to="/consultas">Minhas consultas</NavLink>
+          <NavLink to="/documentos">Documentos</NavLink>
         </nav>
         <div className="topbar-user"><span><UserRound size={16} /> {session.nome}</span><ThemeButton /><button className="icon-button" onClick={onLogout} aria-label="Sair"><LogOut size={17} /></button></div>
       </header>
@@ -219,6 +224,7 @@ function BookingPage() {
   const [doctorId, setDoctorId] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
+  const [appointmentType, setAppointmentType] = useState("PRIMEIRA_CONSULTA");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null);
   const filteredDoctors = specialty ? doctors.filter((doctor) => doctor.especialidade === specialty) : doctors;
@@ -228,7 +234,7 @@ function BookingPage() {
     setBusy(true);
     setFeedback(null);
     try {
-      await patientApi.book({ data: date, hora: time, medicoId: Number(doctorId) });
+      await patientApi.book({ data: date, hora: time, medicoId: Number(doctorId), tipoAtendimento: appointmentType });
       setFeedback({ text: "Consulta agendada. Enviamos uma confirmação para seu e-mail.", error: false });
       setDate(""); setTime("");
       await refresh();
@@ -249,6 +255,7 @@ function BookingPage() {
             <label>Profissional<select required value={doctorId} onChange={(event) => setDoctorId(event.target.value)}><option value="">Selecione um profissional</option>{filteredDoctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.nome} · {doctor.especialidade}</option>)}</select></label>
             <label>Data<input required type="date" min={new Date().toISOString().slice(0, 10)} value={date} onChange={(event) => setDate(event.target.value)} /></label>
             <label>Horário<select required value={time} onChange={(event) => setTime(event.target.value)}><option value="">Selecione um horário</option>{["08:00", "09:00", "10:00", "11:00", "13:00", "14:00", "15:00", "16:00"].map((item) => <option key={item}>{item}</option>)}</select></label>
+            <label>Tipo de atendimento<select value={appointmentType} onChange={(event) => setAppointmentType(event.target.value)}><option value="PRIMEIRA_CONSULTA">Primeira consulta</option><option value="RETORNO">Retorno</option><option value="PRESENCIAL">Presencial</option><option value="TELEMEDICINA">Telemedicina</option></select></label>
             {feedback && <div className={`notice full${feedback.error ? " notice--error" : " notice--success"}`} role={feedback.error ? "alert" : "status"}>{feedback.error ? null : <Check size={16} />}{feedback.text}</div>}
             <button className="primary-button full" disabled={busy}>{busy ? <LoaderCircle className="spin" size={17} /> : <CalendarPlus size={17} />} Confirmar agendamento</button>
           </form>}
@@ -261,26 +268,54 @@ function BookingPage() {
 function AppointmentsPage() {
   const { appointments, loading, error, refresh } = usePortalData();
   const [busyId, setBusyId] = useState<number | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ message: string; error: boolean } | null>(null);
+  const [reschedules, setReschedules] = useState<Record<number, { data: string; hora: string }>>({});
+  const [ratings, setRatings] = useState<Record<number, { nota: string; comentario: string }>>({});
   const sorted = [...appointments].sort((a, b) => `${a.data} ${a.hora}`.localeCompare(`${b.data} ${b.hora}`));
 
   async function cancel(id: number) {
     setBusyId(id); setFeedback(null);
     try {
       await patientApi.cancel(id);
-      setFeedback("Consulta cancelada. Enviamos uma atualização por e-mail.");
+      setFeedback({ message: "Consulta cancelada. Enviamos uma atualização por e-mail.", error: false });
       await refresh();
     } catch (reason) {
-      setFeedback(reason instanceof Error ? reason.message : "Não foi possível cancelar.");
+      setFeedback({ message: reason instanceof Error ? reason.message : "Não foi possível cancelar.", error: true });
     } finally {
       setBusyId(null);
     }
   }
 
+  async function reschedule(id: number) {
+    const form = reschedules[id];
+    if (!form?.data || !form.hora) return;
+    setBusyId(id); setFeedback(null);
+    try {
+      await patientApi.reschedule(id, form.data, form.hora);
+      setFeedback({ message: "Consulta remarcada. Enviamos uma atualização por e-mail.", error: false });
+      await refresh();
+    } catch (reason) {
+      setFeedback({ message: reason instanceof Error ? reason.message : "Não foi possível remarcar.", error: true });
+    } finally { setBusyId(null); }
+  }
+
+  async function evaluate(id: number) {
+    const form = ratings[id];
+    if (!form?.nota) return;
+    setBusyId(id); setFeedback(null);
+    try {
+      await patientApi.evaluate(id, Number(form.nota), form.comentario);
+      setFeedback({ message: "Obrigado por compartilhar sua avaliação.", error: false });
+      await refresh();
+    } catch (reason) {
+      setFeedback({ message: reason instanceof Error ? reason.message : "Não foi possível enviar a avaliação.", error: true });
+    } finally { setBusyId(null); }
+  }
+
   return (
     <div className="page-stack">
       <div className="page-title-row"><div><p className="eyebrow">SEU HISTÓRICO DE CUIDADO</p><h1>Minhas consultas</h1><p>Acompanhe seus horários futuros e atendimentos anteriores.</p></div><Link className="primary-button" to="/agendar"><CalendarPlus size={16} /> Agendar</Link></div>
-      {feedback && <div className="notice notice--success" role="status">{feedback}</div>}
+      {feedback && <div className={`notice ${feedback.error ? "notice--error" : "notice--success"}`} role={feedback.error ? "alert" : "status"}>{feedback.message}</div>}
       {error && <div className="notice notice--error" role="alert">{error}<button onClick={() => void refresh()}>Tentar novamente</button></div>}
       <section className="surface-card appointment-list">
         {loading && appointments.length === 0 ? <div className="empty-state"><LoaderCircle className="spin" /> Carregando consultas...</div> : sorted.length === 0 ? <div className="empty-state"><CalendarCheck2 size={25} /><strong>Seu histórico está vazio</strong><span>As consultas que você agendar aparecerão aqui.</span></div> : sorted.map((appointment) => (
@@ -289,6 +324,17 @@ function AppointmentsPage() {
             <div className="appointment-copy"><strong>{appointment.nomeMedico}</strong><span>{appointment.especialidade}</span><small><Clock3 size={14} /> {appointment.data} · {appointment.hora}</small></div>
             <StatusBadge status={appointment.andamento} />
             {appointment.andamento === "Agendada" && <button className="quiet-button" onClick={() => void cancel(appointment.id)} disabled={busyId === appointment.id}>{busyId === appointment.id ? "Cancelando…" : "Cancelar"}</button>}
+            {appointment.andamento === "Agendada" && <div className="reschedule-controls">
+              <label>Nova data<input type="date" min={new Date().toISOString().slice(0, 10)} value={reschedules[appointment.id]?.data ?? ""} onChange={(event) => setReschedules((current) => ({ ...current, [appointment.id]: { data: event.target.value, hora: current[appointment.id]?.hora ?? "" } }))} /></label>
+              <label>Novo horário<input type="time" value={reschedules[appointment.id]?.hora ?? ""} onChange={(event) => setReschedules((current) => ({ ...current, [appointment.id]: { data: current[appointment.id]?.data ?? "", hora: event.target.value } }))} /></label>
+              <button className="quiet-button" disabled={busyId === appointment.id || !reschedules[appointment.id]?.data || !reschedules[appointment.id]?.hora} onClick={() => void reschedule(appointment.id)}>Remarcar</button>
+            </div>}
+            {appointment.andamento === "Realizada" && appointment.avaliacaoNps === null && <div className="rating-controls">
+              <label>Avaliação<select value={ratings[appointment.id]?.nota ?? ""} onChange={(event) => setRatings((current) => ({ ...current, [appointment.id]: { nota: event.target.value, comentario: current[appointment.id]?.comentario ?? "" } }))}><option value="">Nota (0–10)</option>{Array.from({ length: 11 }, (_, note) => <option key={note} value={note}>{note}</option>)}</select></label>
+              <label>Comentário<input maxLength={500} value={ratings[appointment.id]?.comentario ?? ""} onChange={(event) => setRatings((current) => ({ ...current, [appointment.id]: { nota: current[appointment.id]?.nota ?? "", comentario: event.target.value } }))} /></label>
+              <button className="quiet-button" disabled={busyId === appointment.id || !ratings[appointment.id]?.nota} onClick={() => void evaluate(appointment.id)}>Enviar avaliação</button>
+            </div>}
+            {appointment.avaliacaoNps !== null && <span className="helper-text">Sua avaliação: {appointment.avaliacaoNps}/10</span>}
             {(appointment.observacoes || appointment.dataRetorno || appointment.evolucoes.length > 0) && <details className="clinical-record">
               <summary>Ver ficha do atendimento</summary>
               {appointment.dataRetorno && <p><strong>Retorno previsto:</strong> {new Date(`${appointment.dataRetorno}T12:00:00`).toLocaleDateString("pt-BR")}</p>}
@@ -304,6 +350,23 @@ function AppointmentsPage() {
             </details>}
           </article>
         )) }
+      </section>
+    </div>
+  );
+}
+
+function DocumentsPage() {
+  const { documents, loading, error, refresh } = usePortalData();
+  return (
+    <div className="page-stack">
+      <div className="page-title"><p className="eyebrow">SEUS DOCUMENTOS CLÍNICOS</p><h1>Receitas e documentos</h1><p>Documentos disponibilizados após a conclusão do atendimento.</p></div>
+      {error && <div className="notice notice--error" role="alert">{error}<button onClick={() => void refresh()}>Tentar novamente</button></div>}
+      <section className="surface-card appointment-list">
+        {loading ? <div className="empty-state"><LoaderCircle className="spin" /> Carregando documentos...</div>
+          : documents.length === 0 ? <div className="empty-state"><ShieldCheck size={25} /><strong>Nenhum documento disponível</strong><span>Quando o profissional emitir uma receita, atestado ou pedido, ele aparecerá aqui.</span></div>
+            : documents.map((document) => <article className="appointment-row" key={document.id}>
+              <div className="appointment-copy"><strong>{document.titulo}</strong><span>{document.tipo} · {document.medico}</span><small>{new Date(document.criadoEm).toLocaleString("pt-BR")}</small><p>{document.conteudo}</p></div>
+            </article>)}
       </section>
     </div>
   );

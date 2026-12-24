@@ -3,7 +3,9 @@ package med.voll.api.domain.portal;
 import med.voll.api.model.Consulta;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.io.Serializable;
 
 public record PortalAppointment(
         Long id,
@@ -17,7 +19,17 @@ public record PortalAppointment(
         String observacoes,
         LocalDate dataRetorno,
         LocalDate dataConclusao,
-        List<ClinicalEvolutionEntry> evolucoes) {
+        List<ClinicalEvolutionEntry> evolucoes,
+        boolean prioritario,
+        String motivoPrioridade,
+        LocalDateTime criadaEm,
+        LocalDateTime inicioAtendimento,
+        LocalDateTime retornoSolicitadoEm,
+        Long medicoAnteriorId,
+        String nomeMedicoAnterior,
+        String tipoAtendimento,
+        Integer avaliacaoNps,
+        String comentarioNps) implements Serializable {
 
     public PortalAppointment(Consulta consulta) {
         this(consulta, false);
@@ -45,6 +57,16 @@ public record PortalAppointment(
                 consulta.getEvolucoes().stream()
                         .filter(evolucao -> !patientView || evolucao.isVisivelPaciente())
                         .map(ClinicalEvolutionEntry::new)
-                        .toList());
+                        .toList(),
+                consulta.isPrioritario(),
+                consulta.getMotivoPrioridade(),
+                consulta.getCriadaEm(),
+                consulta.getInicioAtendimento(),
+                consulta.getRetornoSolicitadoEm(),
+                consulta.getMedicoAnterior() == null ? null : consulta.getMedicoAnterior().getId(),
+                consulta.getMedicoAnterior() == null ? null : consulta.getMedicoAnterior().getNome(),
+                consulta.getTipoAtendimento().name(),
+                consulta.getAvaliacaoNps(),
+                consulta.getComentarioNps());
     }
 }

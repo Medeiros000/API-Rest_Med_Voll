@@ -14,6 +14,7 @@ import med.voll.api.repository.PacienteRepository;
 import med.voll.api.repository.UsuarioRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -49,6 +50,9 @@ public class DemoSeedService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = {
+            "clinic-doctors", "clinic-specialties", "doctor-agenda", "patient-appointments", "clinic-dashboard"
+    }, allEntries = true)
     public DemoSeedResponse seed() {
         if (hasDemoData()) {
             return snapshot("Os dados de demonstração já estão carregados.");
@@ -88,6 +92,9 @@ public class DemoSeedService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = {
+            "clinic-doctors", "clinic-specialties", "doctor-agenda", "patient-appointments", "clinic-dashboard"
+    }, allEntries = true)
     public DemoSeedResponse clear() {
         if (consultaRepository.existsByDemonstracaoFalseAndMedico_DemonstracaoTrue()
                 || consultaRepository.existsByDemonstracaoFalseAndPaciente_DemonstracaoTrue()

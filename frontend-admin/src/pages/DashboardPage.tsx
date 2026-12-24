@@ -9,6 +9,7 @@ import {
 import { Link } from "react-router-dom";
 import AppointmentTable from "../components/AppointmentTable";
 import DemoDataPanel from "../components/DemoDataPanel";
+import OperationsPanel from "../components/OperationsPanel";
 import { ErrorState, LoadingState } from "../components/PageFeedback";
 import StatCard from "../components/StatCard";
 import { useClinicData } from "../data/ClinicDataContext";
@@ -37,6 +38,8 @@ export default function DashboardPage() {
 
   return (
     <div className="page-stack">
+      <OperationsPanel doctors={doctors} />
+
       <div className="welcome-row">
         <div>
           <p className="eyebrow">{weekday}, {dateLabel}</p>

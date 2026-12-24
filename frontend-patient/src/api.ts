@@ -27,6 +27,19 @@ export interface Appointment {
   dataRetorno: string | null;
   dataConclusao: string | null;
   evolucoes: ClinicalEvolution[];
+  tipoAtendimento: string;
+  avaliacaoNps: number | null;
+  comentarioNps: string | null;
+}
+
+export interface ClinicalDocument {
+  id: number;
+  consultaId: number;
+  tipo: string;
+  titulo: string;
+  conteudo: string;
+  medico: string;
+  criadoEm: string;
 }
 
 export interface ClinicalEvolution {
@@ -98,10 +111,21 @@ export const patientApi = {
     request<Doctor[]>(`/api/catalogo/medicos${specialty ? `?especialidade=${encodeURIComponent(specialty)}` : ""}`),
   specialties: () => request<string[]>("/api/catalogo/especialidades"),
   appointments: () => request<Appointment[]>("/api/paciente/me/consultas"),
-  book: (data: { data: string; hora: string; medicoId: number; observacoes?: string }) =>
+  book: (data: { data: string; hora: string; medicoId: number; observacoes?: string; tipoAtendimento?: string }) =>
     request<Appointment>("/api/paciente/me/consultas", { method: "POST", body: JSON.stringify(data) }),
   cancel: (id: number) =>
     request<Appointment>(`/api/paciente/me/consultas/${id}`, { method: "DELETE" }),
+  reschedule: (id: number, data: string, hora: string) =>
+    request<Appointment>(`/api/paciente/me/consultas/${id}/remarcar`, {
+      method: "PATCH",
+      body: JSON.stringify({ data, hora }),
+    }),
+  evaluate: (id: number, nota: number, comentario: string) =>
+    request<Appointment>(`/api/paciente/me/consultas/${id}/avaliacao`, {
+      method: "POST",
+      body: JSON.stringify({ nota, comentario }),
+    }),
+  documents: () => request<ClinicalDocument[]>("/api/paciente/me/documentos"),
   hasSession: () => Boolean(sessionStorage.getItem(tokenKey)),
   logout: () => sessionStorage.removeItem(tokenKey),
 };

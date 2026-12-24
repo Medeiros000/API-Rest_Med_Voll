@@ -3,6 +3,8 @@ import type {
   Appointment,
   DemoSeedStatus,
   Doctor,
+  OperationalAppointment,
+  OperationalDashboard,
   Patient,
 } from "./types";
 
@@ -93,6 +95,30 @@ export const clinicApi = {
   patients: () => fetchPage<Patient>("/pacientes?page=0&size=100&sort=nome,asc"),
   appointments: () =>
     fetchPage<Appointment>("/consultas?page=0&size=100&sort=data,asc&sort=hora,asc"),
+  operationalDashboard: (date: string) =>
+    request<OperationalDashboard>(`/api/admin/dashboard?data=${encodeURIComponent(date)}`),
+  operationalAppointments: (filters: {
+    data: string;
+    medicoId?: number;
+    andamento?: string;
+    prioritario?: boolean;
+  }) => {
+    const query = new URLSearchParams({ data: filters.data });
+    if (filters.medicoId) query.set("medicoId", String(filters.medicoId));
+    if (filters.andamento) query.set("andamento", filters.andamento);
+    if (filters.prioritario !== undefined) query.set("prioritario", String(filters.prioritario));
+    return request<OperationalAppointment[]>(`/api/admin/consultas?${query}`);
+  },
+  setAppointmentPriority: (id: number, prioritario: boolean, motivo: string) =>
+    request<OperationalAppointment>(`/api/admin/consultas/${id}/prioridade`, {
+      method: "PATCH",
+      body: JSON.stringify({ prioritario, motivo }),
+    }),
+  reassignAppointment: (id: number, medicoId: number, motivo: string) =>
+    request<OperationalAppointment>(`/api/admin/consultas/${id}/medico`, {
+      method: "PATCH",
+      body: JSON.stringify({ medicoId, motivo }),
+    }),
   demoStatus: () => request<DemoSeedStatus>("/api/seed"),
   seedDemoData: () =>
     request<DemoSeedStatus>("/api/seed", { method: "POST" }),

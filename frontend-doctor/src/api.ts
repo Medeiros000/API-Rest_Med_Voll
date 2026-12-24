@@ -21,6 +21,25 @@ export interface Appointment {
   dataRetorno: string | null;
   dataConclusao: string | null;
   evolucoes: ClinicalEvolution[];
+  prioritario: boolean;
+  motivoPrioridade: string | null;
+}
+
+export interface DoctorShift {
+  id: number | null;
+  inicioEm: string | null;
+  fimEm: string | null;
+  ativo: boolean;
+}
+
+export interface ClinicalDocument {
+  id: number;
+  consultaId: number;
+  tipo: string;
+  titulo: string;
+  conteudo: string;
+  medico: string;
+  criadoEm: string;
 }
 
 export interface ClinicalEvolution {
@@ -80,6 +99,9 @@ export const doctorApi = {
   },
   current: () => request<AuthSession>("/api/auth/me"),
   agenda: (date: string) => request<Appointment[]>(`/api/medico/me/consultas?data=${encodeURIComponent(date)}`),
+  shift: () => request<DoctorShift>("/api/medico/me/turno"),
+  startShift: () => request<DoctorShift>("/api/medico/me/turno/iniciar", { method: "POST" }),
+  endShift: () => request<DoctorShift>("/api/medico/me/turno/encerrar", { method: "POST" }),
   update: (
     id: number,
     andamento: string,
@@ -92,6 +114,18 @@ export const doctorApi = {
     request<Appointment>(`/api/medico/me/consultas/${id}`, {
       method: "PATCH",
       body: JSON.stringify({ andamento, ...details }),
+    }),
+  setPriority: (id: number, prioritario: boolean, motivo: string) =>
+    request<Appointment>(`/api/medico/me/consultas/${id}/prioridade`, {
+      method: "PATCH",
+      body: JSON.stringify({ prioritario, motivo }),
+    }),
+  documents: (id: number) =>
+    request<ClinicalDocument[]>(`/api/medico/me/consultas/${id}/documentos`),
+  createDocument: (id: number, document: Pick<ClinicalDocument, "tipo" | "titulo" | "conteudo">) =>
+    request<ClinicalDocument>(`/api/medico/me/consultas/${id}/documentos`, {
+      method: "POST",
+      body: JSON.stringify(document),
     }),
   hasSession: () => Boolean(sessionStorage.getItem(tokenKey)),
   logout: () => sessionStorage.removeItem(tokenKey),

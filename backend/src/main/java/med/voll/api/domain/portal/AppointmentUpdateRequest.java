@@ -12,5 +12,16 @@ public record AppointmentUpdateRequest(
         @Size(max = 500) String observacoes,
         @Size(max = 4000) String evolucao,
         @Size(max = 4000) String orientacoesInformativas,
-        @FutureOrPresent LocalDate dataRetorno) {
+        @FutureOrPresent LocalDate dataRetorno,
+        Boolean prioritario,
+        @Size(max = 500) String motivoPrioridade) {
+
+    public AppointmentUpdateRequest(
+            Andamento andamento,
+            String observacoes,
+            String evolucao,
+            String orientacoesInformativas,
+            LocalDate dataRetorno) {
+        this(andamento, observacoes, evolucao, orientacoesInformativas, dataRetorno, null, null);
+    }
 }

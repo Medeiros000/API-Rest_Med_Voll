@@ -3,6 +3,7 @@ package med.voll.api.controller;
 import jakarta.validation.Valid;
 import med.voll.api.domain.portal.AppointmentUpdateRequest;
 import med.voll.api.domain.portal.PortalAppointment;
+import med.voll.api.domain.admin.PriorityUpdateRequest;
 import med.voll.api.model.Usuario;
 import med.voll.api.service.DoctorPortalService;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -41,5 +42,13 @@ public class DoctorPortalController {
             @PathVariable Long id,
             @RequestBody @Valid AppointmentUpdateRequest request) {
         return doctorPortalService.update(usuario, id, request);
+    }
+
+    @PatchMapping("/{id}/prioridade")
+    public PortalAppointment priority(
+            @AuthenticationPrincipal Usuario usuario,
+            @PathVariable Long id,
+            @RequestBody @Valid PriorityUpdateRequest request) {
+        return doctorPortalService.setPriority(usuario, id, request);
     }
 }

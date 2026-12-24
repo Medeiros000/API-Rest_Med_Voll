@@ -5,6 +5,7 @@ import med.voll.api.repository.ConsultaRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -13,6 +14,7 @@ public class ConsultaService {
     @Autowired
     private ConsultaRepository consultaRepository;
 
+    @CacheEvict(cacheNames = {"doctor-agenda", "patient-appointments", "clinic-dashboard"}, allEntries = true)
     public void marcar(Consulta consulta) {
         consultaRepository.save(consulta);
     }

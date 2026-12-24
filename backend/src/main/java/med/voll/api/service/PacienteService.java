@@ -5,6 +5,7 @@ import med.voll.api.repository.PacienteRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -17,6 +18,7 @@ public class PacienteService {
         return pacienteRepository.findById(paciente_id).orElseThrow(()-> new RuntimeException("Paciente não encontrado"));
     }
 
+    @CacheEvict(cacheNames = "clinic-dashboard", allEntries = true)
     public void excluir(Long id) {
         pacienteRepository.deleteById(id);
     }
@@ -33,6 +35,7 @@ public class PacienteService {
         return pacienteRepository.findAllByCpfStartingWithIgnoreCase(cpf, paginacao);
     }
 
+    @CacheEvict(cacheNames = "clinic-dashboard", allEntries = true)
     public void save(Paciente paciente) {
         pacienteRepository.save(paciente);
     }

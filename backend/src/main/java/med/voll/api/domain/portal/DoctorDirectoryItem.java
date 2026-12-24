@@ -1,4 +1,6 @@
 package med.voll.api.domain.portal;
 
-public record DoctorDirectoryItem(Long id, String nome, String especialidade) {
+import java.io.Serializable;
+
+public record DoctorDirectoryItem(Long id, String nome, String especialidade) implements Serializable {
 }

@@ -54,6 +54,35 @@ export interface Appointment {
   demonstracao: boolean;
 }
 
+export interface OperationalAppointment {
+  id: number;
+  data: string;
+  hora: string;
+  andamento: string;
+  medicoId: number;
+  nomeMedico: string;
+  especialidade: string;
+  nomePaciente: string;
+  observacoes: string | null;
+  prioritario: boolean;
+  motivoPrioridade: string | null;
+  tipoAtendimento: string;
+}
+
+export interface OperationalDashboard {
+  data: string;
+  consultas: number;
+  agendadas: number;
+  emAtendimento: number;
+  aguardandoRetorno: number;
+  concluidas: number;
+  canceladas: number;
+  prioritarias: number;
+  medicosEmTurno: number;
+  medicosAtivos: number;
+  pacientesAtivos: number;
+}
+
 export interface DemoSeedStatus {
   populated: boolean;
   medicos: number;

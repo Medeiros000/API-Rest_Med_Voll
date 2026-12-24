@@ -127,3 +127,12 @@ html[data-theme="dark"] .notes-field textarea { background: #17292e; }
 html[data-theme="dark"] .privacy-note { color: #8ed3b1; background: #214336; }
 html[data-theme="dark"] .error-panel { color: #e8a09a; background: #492d2d; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+.shift-control { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 18px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.shift-control strong, .shift-control small { display: block; color: var(--ink); font-size: 11px; }
+.shift-control small { margin-top: 5px; color: var(--muted); }
+.card-actions input, .return-form input, .return-form select, .return-form textarea { min-height: 34px; padding: 7px 9px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; font-size: 10px; }
+.return-form { display: flex; flex-wrap: wrap; align-items: end; gap: 9px; margin-top: 10px; }
+.return-form label { display: grid; gap: 5px; color: var(--muted); font-size: 9px; }
+.return-form textarea { min-width: 220px; min-height: 62px; }
+.clinical-history > .secondary-button { margin-top: 8px; }
+html[data-theme="dark"] .shift-control { background: var(--surface); border-color: var(--line); }

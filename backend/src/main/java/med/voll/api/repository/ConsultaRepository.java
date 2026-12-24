@@ -39,9 +39,28 @@ public interface ConsultaRepository extends JpaRepository<Consulta, Long> {
             @Param("scheduledDate") String scheduledDate,
             @Param("returnDate") LocalDate returnDate);
 
+    @Query("""
+            select c from consulta c
+            where (:filterDate = false or c.data = :scheduledDate
+                   or c.dataRetorno = :date or c.dataConclusao = :date)
+              and c.medico.id = coalesce(:doctorId, c.medico.id)
+              and c.andamento = coalesce(:status, c.andamento)
+              and c.prioritario = coalesce(:priority, c.prioritario)
+            order by c.prioritario desc, c.hora asc
+            """)
+    List<Consulta> findOperationalQueue(
+            @Param("filterDate") boolean filterDate,
+            @Param("date") LocalDate date,
+            @Param("scheduledDate") String scheduledDate,
+            @Param("doctorId") Long doctorId,
+            @Param("status") Andamento status,
+            @Param("priority") Boolean priority);
+
     Optional<Consulta> findByIdAndPaciente_Id(Long id, Long pacienteId);
 
     Optional<Consulta> findByIdAndMedico_Id(Long id, Long medicoId);
+
+    boolean existsByIdAndMedico_Id(Long id, Long medicoId);
 
     boolean existsByMedico_IdAndDataAndHoraAndAndamentoNot(
             Long medicoId, String data, String hora, Andamento andamento);

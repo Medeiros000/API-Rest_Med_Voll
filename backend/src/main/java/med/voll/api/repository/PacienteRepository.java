@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface PacienteRepository extends JpaRepository<Paciente, Long> {
     long countByDemonstracaoTrue();
+    long countByAtivoTrue();
 
     boolean existsByEmail(String email);
 

@@ -31,6 +31,7 @@ public class SecurityConfigurations {
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/seed").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/seed").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.DELETE, "/api/seed").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/paciente/**").hasRole("PACIENTE")
                         .requestMatchers("/api/medico/**").hasRole("MEDICO")
                         .requestMatchers("/medicos/**", "/pacientes/**", "/consultas/**", "/usuarios/**", "/config/**")

@@ -39,6 +39,10 @@ public class NotificationEmailService {
         sendAppointment(consulta, "Cancelamento de consulta", "mail/appointment-cancelled.html");
     }
 
+    public void appointmentRescheduled(Consulta consulta) {
+        sendAppointment(consulta, "Alteração de consulta", "mail/appointment-rescheduled.html");
+    }
+
     private void sendAppointment(Consulta consulta, String subject, String template) {
         send(
                 consulta.getPaciente().getEmail(),

@@ -12,6 +12,7 @@ import java.util.Optional;
 
 public interface MedicoRepository extends JpaRepository<Medico, Long> {
     long countByDemonstracaoTrue();
+    long countByAtivoTrue();
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from Medico m where m.demonstracao = true")

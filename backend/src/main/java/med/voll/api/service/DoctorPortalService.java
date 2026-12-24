@@ -2,17 +2,21 @@ package med.voll.api.service;
 
 import med.voll.api.domain.portal.PortalAppointment;
 import med.voll.api.domain.portal.AppointmentUpdateRequest;
+import med.voll.api.domain.admin.PriorityUpdateRequest;
 import med.voll.api.enums.Andamento;
 import med.voll.api.model.Perfil;
 import med.voll.api.model.Usuario;
 import med.voll.api.model.EvolucaoClinica;
 import med.voll.api.repository.ConsultaRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -25,6 +29,7 @@ public class DoctorPortalService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "doctor-agenda", key = "#usuario.id + ':' + #data")
     public List<PortalAppointment> agenda(Usuario usuario, LocalDate data) {
         var medico = requireDoctor(usuario);
         return consultaRepository.findDoctorAgendaByDate(medico.getId(), data.toString(), data)
@@ -32,6 +37,9 @@ public class DoctorPortalService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = {
+            "doctor-agenda", "patient-appointments", "patient-documents", "clinic-dashboard"
+    }, allEntries = true)
     public PortalAppointment update(Usuario usuario, Long id, AppointmentUpdateRequest request) {
         var medico = requireDoctor(usuario);
         if (request.andamento() != Andamento.EmAtendimento
@@ -56,6 +64,9 @@ public class DoctorPortalService {
                     && consulta.getDataRetorno().isAfter(LocalDate.now())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "A data prevista para o retorno ainda não chegou.");
             }
+            if (consulta.getAndamento() != Andamento.EmAtendimento) {
+                consulta.setInicioAtendimento(LocalDateTime.now());
+            }
         }
         if (request.andamento() == Andamento.AguardandoRetorno) {
             if (consulta.getAndamento() != Andamento.EmAtendimento) {
@@ -72,6 +83,7 @@ public class DoctorPortalService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A data do retorno não pode ser anterior ao atendimento.");
             }
             consulta.setDataRetorno(request.dataRetorno());
+            consulta.setRetornoSolicitadoEm(LocalDateTime.now());
         }
         if (request.andamento() == Andamento.Realizada && consulta.getAndamento() != Andamento.EmAtendimento) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Inicie o atendimento antes de concluí-lo.");
@@ -80,6 +92,10 @@ public class DoctorPortalService {
         consulta.setAndamento(request.andamento());
         if (request.observacoes() != null) {
             consulta.setObservacoes(request.observacoes().trim());
+        }
+        if (request.prioritario() != null) {
+            consulta.setPrioritario(request.prioritario());
+            consulta.setMotivoPrioridade(request.prioritario() ? request.motivoPrioridade() : null);
         }
         boolean hasClinicalContent = hasText(request.evolucao())
                 || hasText(request.orientacoesInformativas())
@@ -95,9 +111,24 @@ public class DoctorPortalService {
         if (request.andamento() == Andamento.Realizada) {
             consulta.setDataConclusao(LocalDate.now());
             consulta.getEvolucoes().forEach(evolucao -> evolucao.setVisivelPaciente(true));
+            consulta.publishDocumentsToPatient();
         }
         consultaRepository.save(consulta);
         return new PortalAppointment(consulta);
+    }
+
+    @Transactional
+    @CacheEvict(cacheNames = {"doctor-agenda", "patient-appointments", "clinic-dashboard"}, allEntries = true)
+    public PortalAppointment setPriority(Usuario usuario, Long id, PriorityUpdateRequest request) {
+        var medico = requireDoctor(usuario);
+        var consulta = consultaRepository.findByIdAndMedico_Id(id, medico.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Consulta não encontrada."));
+        if (consulta.getAndamento() == Andamento.Realizada || consulta.getAndamento() == Andamento.Cancelada) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta consulta não pode mais ser priorizada.");
+        }
+        consulta.setPrioritario(request.prioritario());
+        consulta.setMotivoPrioridade(request.prioritario() ? request.motivo() : null);
+        return new PortalAppointment(consultaRepository.save(consulta));
     }
 
     private boolean hasText(String value) {

@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.cache.annotation.Cacheable;
 
 import java.util.List;
 
@@ -20,6 +21,7 @@ public class ClinicCatalogController {
     }
 
     @GetMapping("/medicos")
+    @Cacheable(cacheNames = "clinic-doctors", key = "#especialidade == null ? 'todos' : #especialidade.toLowerCase()")
     public List<DoctorDirectoryItem> doctors(@RequestParam(required = false) String especialidade) {
         return medicoRepository.findAllByAtivoTrueOrderByNome().stream()
                 .filter(medico -> especialidade == null
@@ -30,6 +32,7 @@ public class ClinicCatalogController {
     }
 
     @GetMapping("/especialidades")
+    @Cacheable(cacheNames = "clinic-specialties", key = "'todas'")
     public List<String> specialties() {
         return medicoRepository.findAllByAtivoTrueOrderByNome().stream()
                 .map(medico -> medico.getEspecialidade())

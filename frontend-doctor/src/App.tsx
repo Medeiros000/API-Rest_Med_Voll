@@ -3,7 +3,7 @@ import {
   Moon, Save, ShieldCheck, Stethoscope, Sun, UserRound, RotateCcw, FileText,
 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { doctorApi, type Appointment, type AuthSession } from "./api";
+import { doctorApi, type Appointment, type AuthSession, type ClinicalDocument, type DoctorShift } from "./api";
 import { useTheme } from "./theme";
 
 function todayString() {
@@ -64,7 +64,14 @@ function AppointmentCard({
   const [showReturnDate, setShowReturnDate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [priorityReason, setPriorityReason] = useState("");
+  const [documents, setDocuments] = useState<ClinicalDocument[]>([]);
+  const [showDocuments, setShowDocuments] = useState(false);
+  const [documentType, setDocumentType] = useState("RECEITA");
+  const [documentTitle, setDocumentTitle] = useState("");
+  const [documentContent, setDocumentContent] = useState("");
   const canEdit = appointment.andamento === "EmAtendimento";
+  const canSetPriority = appointment.andamento !== "Realizada" && appointment.andamento !== "Cancelada";
   const returnIsDue = Boolean(appointment.dataRetorno && appointment.dataRetorno <= todayString());
 
   async function update(status: string, dataRetorno?: string) {
@@ -80,6 +87,50 @@ function AppointmentCard({
       setShowReturnDate(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível atualizar o atendimento.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function togglePriority() {
+    setBusy(true); setError(null);
+    try {
+      onUpdate(await doctorApi.setPriority(
+        appointment.id,
+        !appointment.prioritario,
+        appointment.prioritario ? "" : priorityReason,
+      ));
+      setPriorityReason("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Não foi possível atualizar a prioridade.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadDocuments() {
+    try {
+      setDocuments(await doctorApi.documents(appointment.id));
+      setShowDocuments(true);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Não foi possível carregar os documentos.");
+    }
+  }
+
+  async function createDocument(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true); setError(null);
+    try {
+      await doctorApi.createDocument(appointment.id, {
+        tipo: documentType,
+        titulo: documentTitle,
+        conteudo: documentContent,
+      });
+      setDocumentTitle(""); setDocumentContent("");
+      setDocuments(await doctorApi.documents(appointment.id));
+      setShowDocuments(true);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Não foi possível emitir o documento.");
     } finally {
       setBusy(false);
     }
@@ -102,6 +153,12 @@ function AppointmentCard({
       </>}
       {error && <p className="error-message" role="alert">{error}</p>}
       <div className="card-actions">
+        {canSetPriority && <>
+          {!appointment.prioritario && <input aria-label="Motivo da prioridade" maxLength={500} placeholder="Motivo da prioridade" value={priorityReason} onChange={(event) => setPriorityReason(event.target.value)} />}
+          <button className="secondary-button" onClick={() => void togglePriority()} disabled={busy || (!appointment.prioritario && !priorityReason.trim())}>
+            {appointment.prioritario ? "Remover prioridade" : "Priorizar"}
+          </button>
+        </>}
         {appointment.andamento === "Agendada" &&
           <button className="primary-button" onClick={() => void update("EmAtendimento")} disabled={busy}>{busy ? <LoaderCircle className="spin" size={15} /> : <Activity size={15} />} Iniciar atendimento</button>}
         {appointment.andamento === "AguardandoRetorno" && (returnIsDue
@@ -126,6 +183,25 @@ function AppointmentCard({
           {entry.dataRetorno && <p><strong>Retorno indicado:</strong> {new Date(`${entry.dataRetorno}T12:00:00`).toLocaleDateString("pt-BR")}</p>}
         </div>)}
       </details>}
+      <section className="clinical-history">
+        <button className="secondary-button" type="button" onClick={() => showDocuments ? setShowDocuments(false) : void loadDocuments()}>
+          <FileText size={15} /> {showDocuments ? "Ocultar documentos" : "Documentos clínicos"}
+        </button>
+        {showDocuments && <>
+          {documents.map((document) => <div className="clinical-entry" key={document.id}>
+            <strong>{document.titulo} · {document.tipo}</strong><p>{document.conteudo}</p>
+            <small>{new Date(document.criadoEm).toLocaleString("pt-BR")}</small>
+          </div>)}
+          {(canEdit || appointment.andamento === "Realizada") && <form className="return-form" onSubmit={(event) => void createDocument(event)}>
+            <label>Tipo<select value={documentType} onChange={(event) => setDocumentType(event.target.value)}>
+              <option value="RECEITA">Receita</option><option value="ATESTADO">Atestado</option><option value="PEDIDO_EXAME">Pedido de exame</option><option value="RESULTADO_EXAME">Resultado de exame</option><option value="LAUDO">Laudo</option>
+            </select></label>
+            <label>Título<input required maxLength={160} value={documentTitle} onChange={(event) => setDocumentTitle(event.target.value)} /></label>
+            <label>Conteúdo<textarea required maxLength={12000} value={documentContent} onChange={(event) => setDocumentContent(event.target.value)} /></label>
+            <button className="primary-button" disabled={busy}>Emitir documento</button>
+          </form>}
+        </>}
+      </section>
     </div>
   </article>;
 }
@@ -143,6 +219,8 @@ function DoctorWorkspace({ session, onLogout }: { session: AuthSession; onLogout
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [shift, setShift] = useState<DoctorShift | null>(null);
+  const [shiftError, setShiftError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true); setError(null);
@@ -152,6 +230,20 @@ function DoctorWorkspace({ session, onLogout }: { session: AuthSession; onLogout
   }, [date]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void doctorApi.shift().then(setShift).catch((reason: unknown) =>
+      setShiftError(reason instanceof Error ? reason.message : "Não foi possível consultar o turno."),
+    );
+  }, []);
+
+  async function changeShift(action: "startShift" | "endShift") {
+    setShiftError(null);
+    try {
+      setShift(await doctorApi[action]());
+    } catch (reason) {
+      setShiftError(reason instanceof Error ? reason.message : "Não foi possível atualizar o turno.");
+    }
+  }
 
   function updateAppointment(updated: Appointment) {
     setAppointments((current) => current.map((item) => item.id === updated.id ? updated : item));
@@ -169,6 +261,13 @@ function DoctorWorkspace({ session, onLogout }: { session: AuthSession; onLogout
     <header className="topbar"><Brand /><div className="doctor-profile"><span><UserRound size={16} /> {session.nome}</span><ThemeButton /><button className="icon-button" onClick={onLogout} aria-label="Sair"><LogOut size={17} /></button></div></header>
     <div className="content">
       <div className="page-heading"><div><p className="eyebrow">ATENDIMENTO ASSISTENCIAL</p><h1>Minha agenda</h1><p>Consulte seus horários e registre a evolução dos atendimentos.</p></div><label className="date-filter"><CalendarDays size={17} /><span>Data</span><input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label></div>
+      <section className="surface-card shift-control">
+        <div><p className="eyebrow">CONTROLE DE TURNO</p><strong>{shift?.ativo ? "Turno em andamento" : "Turno encerrado"}</strong>{shift?.inicioEm && <small> Iniciado às {new Date(shift.inicioEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</small>}</div>
+        {shift?.ativo
+          ? <button className="secondary-button" onClick={() => void changeShift("endShift")}>Encerrar turno</button>
+          : <button className="primary-button" onClick={() => void changeShift("startShift")}>Iniciar turno</button>}
+        {shiftError && <p className="error-message" role="alert">{shiftError}</p>}
+      </section>
       <section className="metrics" aria-label="Resumo da agenda"><div><span className="metric-icon metric-icon--teal"><CalendarDays size={18} /></span><small>Consultas</small><strong>{appointments.length}</strong></div><div><span className="metric-icon metric-icon--amber"><Clock3 size={18} /></span><small>Aguardando</small><strong>{waiting}</strong></div><div><span className="metric-icon metric-icon--blue"><Activity size={18} /></span><small>Em atendimento</small><strong>{inProgress}</strong></div><div><span className="metric-icon metric-icon--return"><RotateCcw size={18} /></span><small>Retornos</small><strong>{awaitingReturn}</strong></div><div><span className="metric-icon metric-icon--green"><Check size={18} /></span><small>Concluídas</small><strong>{completed}</strong></div></section>
       <section className="agenda-section">
         <div className="section-heading"><div><p className="eyebrow">AGENDA DO DIA</p><h2>{new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}</h2></div><span className="count-pill">{appointments.length} horários</span></div>
