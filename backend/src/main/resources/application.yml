@@ -1,0 +1,64 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DATABASE}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: ${SHOW_SQL:false}
+    properties:
+      hibernate:
+        format_sql: true
+  flyway:
+    enabled: true
+  mail:
+    host: ${SMTP_HOST:mail}
+    port: ${SMTP_PORT:1025}
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+  cache:
+    type: redis
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-stacktrace: never
+    whitelabel:
+      enabled: false
+
+api:
+  security:
+    token:
+      secret: ${JWT_SECRET}
+
+app:
+  base:
+    url: ${API_BASE_URL:http://localhost:8080}
+  cors:
+    allowed-origin: ${FRONTEND_ORIGINS:http://localhost:8081,http://localhost:8082,http://localhost:8083}
+  demo-data:
+    enabled: ${DEMO_DATA_ENABLED:false}
+    account-password: ${DEMO_ACCOUNT_PASSWORD:Demo@12345}
+  mail:
+    from: ${MAIL_FROM:no-reply@vollmed.local}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never

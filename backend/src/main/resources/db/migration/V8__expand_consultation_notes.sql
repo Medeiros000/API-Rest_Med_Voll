@@ -1,0 +1,1 @@
+ALTER TABLE consultas ALTER COLUMN observacoes TYPE VARCHAR(500);
